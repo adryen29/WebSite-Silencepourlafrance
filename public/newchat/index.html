@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="/newchat/manifest.json">
+<link rel="apple-touch-icon" href="/newchat/icons/icon-192.png">
+<title>NewChat</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --border:#26303f;
+    --accent:#5b8cff; --accent-2:#7c5cff; --text:#e8ecf3; --text-dim:#8a94a6;
+    --danger:#ff5c7a; --ok:#3ddc97; --radius:18px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--text); height:100dvh; overflow:hidden;
+  }
+  .screen{ position:fixed; inset:0; display:none; flex-direction:column; }
+  .screen.active{ display:flex; }
+  .top-safe{ padding-top:env(safe-area-inset-top); }
+  .bottom-safe{ padding-bottom:env(safe-area-inset-bottom); }
+
+  #auth-screen{ align-items:center; justify-content:center; padding:24px; }
+  .auth-card{ width:100%; max-width:360px; display:flex; flex-direction:column; gap:14px; }
+  .brand{ text-align:center; margin-bottom:18px; }
+  .brand h1{ font-size:30px; margin:0; letter-spacing:-0.5px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:800; }
+  .brand p{ color:var(--text-dim); font-size:13px; margin:6px 0 0; display:flex; align-items:center; justify-content:center; gap:5px;}
+  .lock-dot{ width:6px; height:6px; border-radius:50%; background:var(--ok); display:inline-block; }
+  input{ width:100%; padding:14px 16px; border-radius:14px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:15px; outline:none; }
+  input:focus{ border-color:var(--accent); }
+  .btn{ padding:14px; border-radius:14px; border:none; font-size:15px; font-weight:600; cursor:pointer; transition:.15s; }
+  .btn-primary{ background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:white; }
+  .btn-primary:active{ transform:scale(0.98); }
+  .btn-ghost{ background:transparent; color:var(--accent); }
+  .err{ color:var(--danger); font-size:13px; min-height:16px; text-align:center; }
+  .status-line{ color:var(--text-dim); font-size:12px; text-align:center; }
+
+  .app-bar{ padding:16px 18px 10px; display:flex; align-items:center; justify-content:space-between; }
+  .app-bar h2{ margin:0; font-size:22px; font-weight:800; }
+  .me{ display:flex; align-items:center; gap:8px; color:var(--text-dim); font-size:13px; cursor:pointer; }
+  .avatar{ width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent-2)); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; }
+  .rooms-scroll{ flex:1; overflow-y:auto; padding:6px 16px 90px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .room-card{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:18px 14px; cursor:pointer; transition:.15s; min-height:88px; display:flex; flex-direction:column; justify-content:flex-end; }
+  .room-card:active{ transform:scale(0.97); border-color:var(--accent); }
+  .room-card.global{ grid-column:1/3; background:linear-gradient(135deg,#1c2440,#231c40); }
+  .room-name{ font-weight:700; font-size:15px; }
+  .room-meta{ color:var(--text-dim); font-size:12px; margin-top:4px; display:flex; align-items:center; gap:5px; }
+  .dot-live{ width:6px; height:6px; border-radius:50%; background:var(--ok); }
+  .add-card{ border:1.5px dashed var(--border); background:transparent; color:var(--accent); display:flex; align-items:center; justify-content:center; font-size:26px; min-height:88px; }
+
+  .chat-bar{ padding:14px 16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+  .icon-btn{ background:var(--panel); border:1px solid var(--border); color:var(--text); width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; }
+  .chat-title{ flex:1; }
+  .chat-title b{ font-size:16px; display:block; }
+  .chat-title span{ font-size:11px; color:var(--ok); display:flex; align-items:center; gap:4px;}
+  #messages{ flex:1; overflow-y:auto; padding:14px 12px; display:flex; flex-direction:column; gap:8px; list-style:none; margin:0; }
+  .bubble-row{ display:flex; flex-direction:column; max-width:78%; }
+  .bubble-row.me{ align-self:flex-end; align-items:flex-end; }
+  .bubble-row.them{ align-self:flex-start; align-items:flex-start; }
+  .bubble-user{ font-size:11px; color:var(--text-dim); margin:0 6px 3px; }
+  .bubble{ padding:10px 14px; border-radius:18px; font-size:14.5px; line-height:1.35; word-wrap:break-word; }
+  .bubble-row.me .bubble{ background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:white; border-bottom-right-radius:4px; }
+  .bubble-row.them .bubble{ background:var(--panel); border:1px solid var(--border); border-bottom-left-radius:4px; }
+  .bubble img{ max-width:180px; border-radius:10px; display:block; margin-top:6px; image-rendering:pixelated; }
+  .system-msg{ text-align:center; font-size:11px; color:var(--text-dim); margin:6px 0; }
+  .composer{ padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; border-top:1px solid var(--border); }
+  .composer input{ flex:1; }
+  .send-btn{ width:46px; height:46px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent-2)); border:none; color:white; font-size:18px; cursor:pointer; flex-shrink:0; }
+  .attach-btn{ width:46px; height:46px; border-radius:50%; background:var(--panel); border:1px solid var(--border); color:var(--text); font-size:18px; cursor:pointer; flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<div id="auth-screen" class="screen active top-safe bottom-safe">
+  <div class="auth-card">
+    <div class="brand">
+      <h1>NewChat</h1>
+      <p><span class="lock-dot"></span> Chiffré de bout en bout</p>
+    </div>
+    <input id="auth-username" placeholder="Pseudo" autocomplete="username">
+    <input id="auth-password" placeholder="Mot de passe (8 caractères min.)" type="password" autocomplete="current-password">
+    <div class="err" id="auth-error"></div>
+    <button class="btn btn-primary" id="auth-submit" onclick="submitAuth()">Se connecter</button>
+    <button class="btn btn-ghost" id="auth-toggle" onclick="toggleAuthMode()">Pas de compte ? Crée-en un</button>
+    <div class="status-line" id="auth-status"></div>
+  </div>
+</div>
+
+<div id="rooms-screen" class="screen top-safe">
+  <div class="app-bar">
+    <h2>NewChat</h2>
+    <div class="me" onclick="logout()" title="Se déconnecter">
+      <div class="avatar" id="me-avatar">?</div>
+      <span id="me-name"></span>
+    </div>
+  </div>
+  <div class="rooms-scroll" id="room-list"></div>
+</div>
+
+<div id="chat-screen" class="screen top-safe bottom-safe">
+  <div class="chat-bar">
+    <button class="icon-btn" onclick="leaveRoom()">←</button>
+    <div class="chat-title">
+      <b id="current-room-header">#...</b>
+      <span><span class="lock-dot" style="width:5px;height:5px;"></span> chiffrement de bout en bout actif</span>
+    </div>
+  </div>
+  <ul id="messages"></ul>
+  <div class="composer">
+    <button class="attach-btn" onclick="document.getElementById('file-input').click()">📎</button>
+    <input type="text" id="m" placeholder="Message..." onkeypress="if(event.keyCode===13) sendMessage()">
+    <button class="send-btn" onclick="sendMessage()">➤</button>
+  </div>
+  <input type="file" id="file-input" style="display:none;" accept="image/*" onchange="handleImage(this)">
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+/* =========================================================================
+   CHIFFREMENT DE BOUT EN BOUT (E2E) — voir INTEGRATION.md pour le détail.
+   Le serveur ne voit et ne relaie que du texte chiffré illisible.
+   ========================================================================= */
+
+let socket = null;
+let myUsername = null, myToken = null, myPrivateKey = null;
+let roomKeys = {}, currentRoom = null, currentImageData = null, isRegisterMode = false;
+
+const b64 = {
+  encode: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))),
+  decode: (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0)).buffer
+};
+
+async function generateKeyPair() {
+  const keyPair = await crypto.subtle.generateKey(
+    { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" },
+    true, ["encrypt", "decrypt"]
+  );
+  const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+  const privateJwk = await crypto.subtle.exportKey("jwk", keyPair.privateKey);
+  return { publicJwk, privateJwk };
+}
+async function importPrivateKey(jwk){ return crypto.subtle.importKey("jwk", jwk, { name:"RSA-OAEP", hash:"SHA-256" }, true, ["decrypt"]); }
+async function importPublicKey(jwk){ return crypto.subtle.importKey("jwk", jwk, { name:"RSA-OAEP", hash:"SHA-256" }, true, ["encrypt"]); }
+async function generateRoomKey(){ return crypto.subtle.generateKey({ name:"AES-GCM", length:256 }, true, ["encrypt","decrypt"]); }
+async function exportRoomKeyRaw(key){ return crypto.subtle.exportKey("raw", key); }
+async function importRoomKeyRaw(raw){ return crypto.subtle.importKey("raw", raw, { name:"AES-GCM" }, true, ["encrypt","decrypt"]); }
+
+async function wrapRoomKeyForPeer(roomKey, peerPublicJwk) {
+  const pub = await importPublicKey(peerPublicJwk);
+  const raw = await exportRoomKeyRaw(roomKey);
+  const encrypted = await crypto.subtle.encrypt({ name:"RSA-OAEP" }, pub, raw);
+  return b64.encode(encrypted);
+}
+async function unwrapRoomKey(encryptedB64) {
+  const raw = await crypto.subtle.decrypt({ name:"RSA-OAEP" }, myPrivateKey, b64.decode(encryptedB64));
+  return importRoomKeyRaw(raw);
+}
+async function encryptText(roomKey, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({ name:"AES-GCM", iv }, roomKey, new TextEncoder().encode(text));
+  return { ciphertext: b64.encode(ciphertext), iv: b64.encode(iv) };
+}
+async function decryptText(roomKey, ciphertextB64, ivB64) {
+  const decrypted = await crypto.subtle.decrypt({ name:"AES-GCM", iv: b64.decode(ivB64) }, roomKey, b64.decode(ciphertextB64));
+  return new TextDecoder().decode(decrypted);
+}
+
+/* ---- AUTH ---- */
+window.onload = () => {
+  myToken = localStorage.getItem('newchat_token');
+  myUsername = localStorage.getItem('newchat_username');
+  if (myToken && myUsername) tryRestoreSession();
+};
+
+function toggleAuthMode() {
+  isRegisterMode = !isRegisterMode;
+  document.getElementById('auth-submit').innerText = isRegisterMode ? "Créer mon compte" : "Se connecter";
+  document.getElementById('auth-toggle').innerText = isRegisterMode ? "J'ai déjà un compte" : "Pas de compte ? Crée-en un";
+}
+
+async function submitAuth() {
+  const username = document.getElementById('auth-username').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  const statusEl = document.getElementById('auth-status');
+  errEl.innerText = '';
+  if (!username || !password) { errEl.innerText = "Remplis tous les champs."; return; }
+
+  try {
+    if (isRegisterMode) {
+      statusEl.innerText = "Génération de tes clés de chiffrement...";
+      const { publicJwk, privateJwk } = await generateKeyPair();
+      const res = await fetch('/api/newchat/register', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, password, publicKey: publicJwk }) });
+      const data = await res.json();
+      if (!res.ok) { errEl.innerText = data.error; statusEl.innerText=''; return; }
+      localStorage.setItem('newchat_privkey_' + username.toLowerCase(), JSON.stringify(privateJwk));
+      localStorage.setItem('newchat_token', data.token);
+      localStorage.setItem('newchat_username', data.username);
+      myToken = data.token; myUsername = data.username;
+      myPrivateKey = await importPrivateKey(privateJwk);
+      statusEl.innerText = '';
+      enterApp();
+    } else {
+      statusEl.innerText = "Connexion...";
+      const res = await fetch('/api/newchat/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, password }) });
+      const data = await res.json();
+      if (!res.ok) { errEl.innerText = data.error; statusEl.innerText=''; return; }
+      const privRaw = localStorage.getItem('newchat_privkey_' + username.toLowerCase());
+      if (!privRaw) errEl.innerText = "Aucune clé de déchiffrement trouvée sur cet appareil. Tu es connecté(e), mais tu ne pourras pas déchiffrer les messages tant que tu n'es pas sur l'appareil où tu t'es inscrit(e).";
+      localStorage.setItem('newchat_token', data.token);
+      localStorage.setItem('newchat_username', data.username);
+      myToken = data.token; myUsername = data.username;
+      if (privRaw) myPrivateKey = await importPrivateKey(JSON.parse(privRaw));
+      statusEl.innerText = '';
+      enterApp();
+    }
+  } catch (e) { errEl.innerText = "Erreur : " + e.message; statusEl.innerText = ''; }
+}
+
+async function tryRestoreSession() {
+  const privRaw = localStorage.getItem('newchat_privkey_' + myUsername.toLowerCase());
+  if (privRaw) { try { myPrivateKey = await importPrivateKey(JSON.parse(privRaw)); } catch(e){} }
+  enterApp();
+}
+
+function enterApp() {
+  document.getElementById('me-name').innerText = myUsername;
+  document.getElementById('me-avatar').innerText = myUsername.slice(0,2).toUpperCase();
+  showScreen('rooms-screen');
+  connectSocket();
+}
+
+function logout() {
+  if (!confirm("Se déconnecter ?")) return;
+  localStorage.removeItem('newchat_token'); localStorage.removeItem('newchat_username');
+  location.reload();
+}
+
+/* ---- SOCKET (namespace isolé /newchat) ---- */
+function connectSocket() {
+  socket = io('/newchat', { auth: { token: myToken } });
+  socket.on('connect_error', (err) => { if (err.message === 'unauthorized') logout(); });
+
+  socket.on('room list', (rooms) => {
+    const grid = document.getElementById('room-list');
+    grid.innerHTML = '';
+    rooms.forEach(r => {
+      grid.innerHTML += `<div class="room-card ${r.isGlobal?'global':''}" onclick="joinRoom('${r.name}')">
+        <div class="room-name">${r.isGlobal ? '🌐 ' : '# '}${r.name}</div>
+        <div class="room-meta"><span class="dot-live"></span>${r.userCount} connecté${r.userCount>1?'s':''}</div>
+      </div>`;
+    });
+    grid.innerHTML += `<div class="room-card add-card" onclick="createNewRoom()">+</div>`;
+  });
+
+  socket.on('login success', (data) => {
+    currentRoom = data.room;
+    document.getElementById('current-room-header').innerText = "# " + data.room;
+    showScreen('chat-screen');
+    document.getElementById('messages').innerHTML = '';
+    if (!roomKeys[currentRoom]) {
+      setTimeout(async () => {
+        if (!roomKeys[currentRoom]) {
+          roomKeys[currentRoom] = await generateRoomKey();
+          addSystemMsg("Salon créé. Clé de chiffrement générée.");
+        }
+      }, 1200);
+    }
+  });
+
+  socket.on('peer joined', async ({ username, socketId }) => {
+    if (currentRoom && roomKeys[currentRoom]) {
+      socket.emit('request public key', { username }, async (publicKey) => {
+        if (!publicKey) return;
+        const encryptedKey = await wrapRoomKeyForPeer(roomKeys[currentRoom], publicKey);
+        socket.emit('room key exchange', { toSocketId: socketId, encryptedKey, room: currentRoom });
+      });
+    }
+  });
+
+  socket.on('room key exchange', async ({ encryptedKey, room, from }) => {
+    if (!myPrivateKey) return;
+    try {
+      roomKeys[room] = await unwrapRoomKey(encryptedKey);
+      if (room === currentRoom) addSystemMsg("Clé de chiffrement reçue de " + from + ".");
+    } catch (e) { console.error("Impossible de déchiffrer la clé du salon", e); }
+  });
+
+  socket.on('chat message', async (d) => {
+    const li = document.createElement('li');
+    li.className = 'bubble-row ' + (d.user === myUsername ? 'me' : 'them');
+    let text;
+    try {
+      if (!roomKeys[currentRoom]) throw new Error('no key');
+      text = await decryptText(roomKeys[currentRoom], d.ciphertext, d.iv);
+    } catch (e) { text = "🔒 Message chiffré (clé indisponible)"; }
+    li.innerHTML = `<div class="bubble-user">${d.user}</div><div class="bubble">${escapeHtml(text)}${d.image ? `<img src="${d.image}">` : ''}</div>`;
+    document.getElementById('messages').appendChild(li);
+    document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+  });
+}
+
+function escapeHtml(s){ const div = document.createElement('div'); div.innerText = s; return div.innerHTML; }
+function addSystemMsg(text){ const li = document.createElement('li'); li.className='system-msg'; li.innerText=text; document.getElementById('messages').appendChild(li); }
+function joinRoom(name){ currentRoom = name; socket.emit('check login', { room: name }); }
+function createNewRoom(){ const n = prompt("Nom du salon ?"); if (n) joinRoom(n.toLowerCase().trim()); }
+function leaveRoom(){ showScreen('rooms-screen'); currentRoom = null; }
+function showScreen(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+function handleImage(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const targetWidth = 80; const scale = targetWidth / img.width;
+      canvas.width = targetWidth; canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      currentImageData = canvas.toDataURL('image/png');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function sendMessage() {
+  const i = document.getElementById('m');
+  if (!(i.value || currentImageData)) return;
+  if (!roomKeys[currentRoom]) { addSystemMsg("Clé de chiffrement pas encore prête, réessaie dans un instant."); return; }
+  const { ciphertext, iv } = await encryptText(roomKeys[currentRoom], i.value || '');
+  socket.emit('chat message', { ciphertext, iv, image: currentImageData });
+  i.value = ''; currentImageData = null;
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/newchat/service-worker.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "NewChat",
+  "short_name": "NewChat",
+  "description": "Chat chiffré de bout en bout",
+  "start_url": "/newchat/",
+  "scope": "/newchat/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/newchat/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/newchat/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
