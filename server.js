@@ -5,11 +5,11 @@ const path = require('path');
 const fs = require('fs');
 
 const app = express();
-app.set('trust proxy', 1); // Render place un proxy devant le serveur (vraie IP pour le rate limiting)
-app.use(express.json());
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 5e6 });
-require('./newchat.js')(app, io);
+
+// NewChat (avec comptes) est désactivé : on renvoie vers le chat sans compte
+app.use('/newchat', (req, res) => res.redirect('/'));
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -25,7 +25,9 @@ app.get('/api/games', (req, res) => {
         })
         .map(f => {
             const id = f.replace('diapo', '').replace('.html', '');
-            return { id: id, url: f.replace('.html', ''), filename: f };
+            const html = fs.readFileSync(path.join(__dirname, 'public', f), 'utf8');
+            const title = (html.match(/<title>([^<]*)<\/title>/i) || [])[1];
+            return { id: id, url: f.replace('.html', ''), filename: f, title: title || 'Jeu ' + id };
         })
         .sort((a, b) => parseInt(a.id) - parseInt(b.id));
         res.json(games);

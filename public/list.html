@@ -1,15 +1,35 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="UTF-8"><title>Archives</title></head>
-<body style="font-family:sans-serif; background:#f4f7f6; padding:20px;">
-    <h1>Modules disponibles</h1>
-    <div id="list">Chargement...</div>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jeux</title>
+    <style>
+        body { font-family: sans-serif; background: #1a1a1a; color: white; margin: 0; display: flex; justify-content: center; padding: 40px 0; }
+        .container { width: 90%; max-width: 500px; text-align: center; }
+        .game { display: block; background: #2a2a2a; border: 2px solid #444; border-radius: 12px; padding: 20px; margin-top: 15px; color: white; text-decoration: none; font-weight: bold; }
+        .game:hover { border-color: #3498db; }
+        .back { display: inline-block; margin-top: 30px; color: #3498db; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Jeux</h1>
+        <div id="list">Chargement...</div>
+        <a href="/" class="back">← Retour au chat</a>
+    </div>
     <script>
+        const list = document.getElementById('list');
         fetch('/api/games').then(r => r.json()).then(games => {
-            const l = document.getElementById('list');
-            l.innerHTML = games.length ? '' : 'Aucun module.';
+            list.textContent = games.length ? '' : 'Aucun jeu.';
             games.forEach(g => {
-                l.innerHTML += `<a href="/${g.url}" style="display:block; background:white; padding:15px; margin-bottom:10px; border-radius:8px; border:1px solid #ddd; text-decoration:none; color:#333;"><b>Module ${g.id}</b></a>`;
+                const a = document.createElement('a');
+                a.className = 'game';
+                a.href = '/' + g.url;
+                a.textContent = g.title;
+                list.appendChild(a);
             });
-        });
+        }).catch(() => { list.textContent = 'Impossible de charger les jeux.'; });
     </script>
-</body></html>
+</body>
+</html>

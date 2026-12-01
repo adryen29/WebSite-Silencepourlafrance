@@ -5,7 +5,11 @@
     <title>Sélecteur de Session</title>
     <style>
         body { font-family: sans-serif; background: #1a1a1a; color: white; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; position: relative; }
-        .admin-link { position: absolute; top: 20px; right: 20px; text-decoration: none; color: #555; font-size: 12px; padding: 8px 12px; border: 1px solid #333; border-radius: 5px; }
+        .games-btn { display: inline-block; text-decoration: none; background: #3498db; color: white; font-weight: bold; padding: 14px 28px; border-radius: 12px; }
+        .games-btn:hover { background: #2980b9; }
+        .games-btn.home { margin-top: 25px; }
+        .games-btn.small { padding: 8px 14px; font-size: 14px; border-radius: 8px; }
+        .chat-actions { display: flex; align-items: center; gap: 10px; }
         .container { width: 90%; max-width: 500px; text-align: center; }
         .room-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px; }
         .room-card { background: #2a2a2a; border: 2px solid #444; border-radius: 12px; padding: 20px; cursor: pointer; transition: 0.2s; }
@@ -26,10 +30,10 @@
     </style>
 </head>
 <body>
-    <a href="/list" class="admin-link">Archives Documentaires</a>
     <div id="selection-page" class="container">
         <h1>Choisis ton Salon</h1>
         <div class="room-grid" id="room-list"></div>
+        <a href="/list" class="games-btn home">🎮 Jeux</a>
     </div>
     <div id="login-overlay">
         <h2>Salon</h2>
@@ -40,7 +44,10 @@
     <div id="chat-page">
         <div style="width: 95%; max-width: 600px; display:flex; justify-content:space-between; margin-bottom:10px;">
             <h3 id="current-room-header">#...</h3>
-            <button onclick="location.reload()">Quitter</button>
+            <div class="chat-actions">
+                <a href="/list" target="_blank" rel="noopener" class="games-btn small">🎮 Jeux</a>
+                <button onclick="location.reload()">Quitter</button>
+            </div>
         </div>
         <ul id="messages"></ul>
         <div class="controls">
