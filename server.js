@@ -7,6 +7,7 @@ const fs = require('fs');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 5e6 });
+require('./morpion.js')(io);
 
 // NewChat (avec comptes) est désactivé : on renvoie vers le chat sans compte
 app.use('/newchat', (req, res) => res.redirect('/'));

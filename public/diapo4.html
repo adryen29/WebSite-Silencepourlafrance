@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pluie de blocs</title>
+    <link rel="stylesheet" href="/jeux.css">
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Pluie de blocs</h1>
+    <p>Évite les blocs rouges, attrape les pièces. Flèches, Q/D, souris ou doigt.</p>
+    <div class="bar"><span>Score : <b id="score">0</b></span><span>Record : <b id="best">0</b></span></div>
+    <canvas id="c" width="400" height="500"></canvas>
+    <button class="main" id="go">Jouer</button>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const c = $('c'), ctx = c.getContext('2d');
+        const keys = {};
+        let best = Number(localStorage.getItem('best_pluie')) || 0;
+        let player, items, score, time, spawn, running = false, last;
+        $('best').textContent = best;
+
+        function start() {
+            player = { x: 185, y: 455, s: 30 };
+            items = []; score = 0; time = 0; spawn = 0; running = true;
+            last = performance.now();
+            $('go').style.display = 'none';
+            requestAnimationFrame(frame);
+        }
+        function end() {
+            running = false;
+            best = Math.max(best, Math.floor(score));
+            localStorage.setItem('best_pluie', best);
+            $('best').textContent = best;
+            $('go').textContent = 'Rejouer';
+            $('go').style.display = 'block';
+        }
+        function step(dt) {
+            time += dt;
+            score += dt * 5;
+            if (keys.arrowleft || keys.q || keys.a) player.x -= 330 * dt;
+            if (keys.arrowright || keys.d) player.x += 330 * dt;
+            player.x = Math.max(0, Math.min(c.width - player.s, player.x));
+
+            spawn -= dt;
+            if (spawn <= 0) {
+                const coin = Math.random() < 0.2;
+                const s = coin ? 18 : 22 + Math.random() * 26;
+                items.push({ coin, s, x: Math.random() * (c.width - s), y: -s, v: 150 + Math.random() * 90 + time * 4 });
+                spawn = Math.max(0.16, 0.6 - time * 0.008);
+            }
+            for (const it of items) it.y += it.v * dt;
+            items = items.filter(it => {
+                const hit = it.x < player.x + player.s && it.x + it.s > player.x && it.y < player.y + player.s && it.y + it.s > player.y;
+                if (hit && it.coin) { score += 25; return false; }
+                if (hit) end();
+                return it.y < c.height;
+            });
+            $('score').textContent = Math.floor(score);
+        }
+        function draw() {
+            ctx.clearRect(0, 0, c.width, c.height);
+            for (const it of items) {
+                if (it.coin) {
+                    ctx.fillStyle = '#f1c40f';
+                    ctx.beginPath(); ctx.arc(it.x + it.s / 2, it.y + it.s / 2, it.s / 2, 0, Math.PI * 2); ctx.fill();
+                } else { ctx.fillStyle = '#e74c3c'; ctx.fillRect(it.x, it.y, it.s, it.s); }
+            }
+            ctx.fillStyle = '#3498db';
+            ctx.fillRect(player.x, player.y, player.s, player.s);
+        }
+        function frame(now) {
+            if (!running) return;
+            step(Math.min(0.05, (now - last) / 1000));
+            last = now;
+            draw();
+            if (running) requestAnimationFrame(frame);
+        }
+        window.onkeydown = e => {
+            keys[e.key.toLowerCase()] = true;
+            if (e.key.startsWith('Arrow')) e.preventDefault();
+        };
+        window.onkeyup = e => { keys[e.key.toLowerCase()] = false; };
+        c.onpointermove = e => {
+            if (!running) return;
+            const r = c.getBoundingClientRect();
+            player.x = (e.clientX - r.left) * c.width / r.width - player.s / 2;
+        };
+        $('go').onclick = start;
+    </script>
+</body>
+</html>

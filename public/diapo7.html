@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Réflexes</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        #zone { width: min(92vw, 460px); height: 280px; border-radius: 12px; border: 2px solid #444; background: #34495e; color: white; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: bold; padding: 20px; cursor: pointer; user-select: none; touch-action: manipulation; }
+        #zone.wait { background: #7b2d26; }
+        #zone.go { background: #27ae60; }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Réflexes</h1>
+    <p>Clique (ou Espace) dès que la zone devient verte. Moyenne sur 5 essais.</p>
+    <div class="bar"><span>Essai : <b id="round">0</b>/5</span><span>Record : <b id="best">-</b></span></div>
+    <div id="zone">Clique pour commencer</div>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const zone = $('zone');
+        let best = Number(localStorage.getItem('best_reflexes')) || 0;
+        let state = 'idle', times = [], t0 = 0, timer;
+        const showBest = () => { $('best').textContent = best ? best + ' ms' : '-'; };
+        showBest();
+
+        function set(next, cls, text) { state = next; zone.className = cls; zone.textContent = text; }
+        function arm() {
+            set('wait', 'wait', 'Attends le vert...');
+            timer = setTimeout(() => { set('go', 'go', 'CLIQUE !'); t0 = performance.now(); }, 1200 + Math.random() * 2800);
+        }
+        function press() {
+            if (state === 'wait') {
+                clearTimeout(timer);
+                set('pause', '', 'Trop tôt ! Clique pour réessayer');
+            } else if (state === 'go') {
+                const ms = Math.round(performance.now() - t0);
+                times.push(ms);
+                $('round').textContent = times.length;
+                if (times.length < 5) return set('pause', '', ms + ' ms. Clique pour continuer');
+                const avg = Math.round(times.reduce((a, b) => a + b, 0) / 5);
+                const record = !best || avg < best;
+                if (record) { best = avg; localStorage.setItem('best_reflexes', best); showBest(); }
+                set('idle', '', 'Moyenne : ' + avg + ' ms' + (record ? ' 🎉 Record !' : '') + ' Clique pour rejouer');
+            } else {
+                if (state === 'idle') { times = []; $('round').textContent = 0; }
+                arm();
+            }
+        }
+        zone.onpointerdown = press;
+        window.onkeydown = e => { if (e.key === ' ' && !e.repeat) { e.preventDefault(); press(); } };
+    </script>
+</body>
+</html>

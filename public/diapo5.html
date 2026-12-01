@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Serpent aux rochers</title>
+    <link rel="stylesheet" href="/jeux.css">
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Serpent aux rochers</h1>
+    <p>Les bords se traversent, mais un rocher tombe tous les 3 fruits. Le fruit doré vaut 5 points et disparaît vite. Flèches, ZQSD ou glisser.</p>
+    <div class="bar"><span>Score : <b id="score">0</b></span><span>Record : <b id="best">0</b></span></div>
+    <canvas id="c" width="400" height="400"></canvas>
+    <button class="main" id="go">Jouer</button>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const c = $('c'), ctx = c.getContext('2d');
+        const N = 20, S = c.width / N;
+        const DIRS = {
+            arrowup: [0, -1], z: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
+            arrowleft: [-1, 0], q: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0]
+        };
+        let best = Number(localStorage.getItem('best_serpent')) || 0;
+        let snake, dir, queue, fruit, gold, rocks, eaten, score, running = false, timer;
+        $('best').textContent = best;
+
+        const same = (a, b) => a && b && a.x === b.x && a.y === b.y;
+        function freeCell(margin) {
+            for (let i = 0; i < 500; i++) {
+                const p = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) };
+                const nearHead = margin && Math.abs(p.x - snake[0].x) + Math.abs(p.y - snake[0].y) < margin;
+                if (!nearHead && !snake.some(s => same(s, p)) && !rocks.some(r => same(r, p)) && !same(p, fruit) && !same(p, gold)) return p;
+            }
+            return null;
+        }
+        function start() {
+            snake = [{ x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }];
+            dir = [1, 0]; queue = []; rocks = []; eaten = 0; score = 0; fruit = null; gold = null;
+            fruit = freeCell();
+            running = true;
+            $('score').textContent = 0;
+            $('go').style.display = 'none';
+            clearTimeout(timer);
+            loop();
+        }
+        function end() {
+            running = false;
+            clearTimeout(timer);
+            best = Math.max(best, score);
+            localStorage.setItem('best_serpent', best);
+            $('best').textContent = best;
+            $('go').textContent = 'Rejouer';
+            $('go').style.display = 'block';
+        }
+        function step() {
+            if (queue.length) dir = queue.shift();
+            const head = { x: (snake[0].x + dir[0] + N) % N, y: (snake[0].y + dir[1] + N) % N };
+            const grow = same(head, fruit) || same(head, gold);
+            const body = grow ? snake : snake.slice(0, -1);
+            if (body.some(s => same(s, head)) || rocks.some(r => same(r, head))) return end();
+            snake = [head, ...body];
+            if (same(head, fruit)) {
+                score += 1; eaten += 1;
+                fruit = freeCell();
+                if (eaten % 3 === 0) { const r = freeCell(5); if (r) rocks.push(r); }
+                if (eaten % 4 === 0 && !gold) { gold = freeCell(); if (gold) gold.life = 40; }
+            } else if (same(head, gold)) { score += 5; gold = null; }
+            if (gold && --gold.life <= 0) gold = null;
+            $('score').textContent = score;
+            if (!fruit) end();
+        }
+        function cell(p, color) { ctx.fillStyle = color; ctx.fillRect(p.x * S + 1, p.y * S + 1, S - 2, S - 2); }
+        function draw() {
+            ctx.clearRect(0, 0, c.width, c.height);
+            rocks.forEach(r => cell(r, '#7f8c8d'));
+            if (fruit) cell(fruit, '#e74c3c');
+            if (gold) cell(gold, '#f1c40f');
+            snake.forEach((s, i) => cell(s, i ? '#2ecc71' : '#a3f7bf'));
+        }
+        function loop() {
+            step();
+            draw();
+            if (running) timer = setTimeout(loop, Math.max(65, 140 - eaten * 3));
+        }
+        function turn(d) {
+            const prev = queue.length ? queue[queue.length - 1] : dir;
+            if (!running || queue.length > 1 || (d[0] === -prev[0] && d[1] === -prev[1]) || (d[0] === prev[0] && d[1] === prev[1])) return;
+            queue.push(d);
+        }
+        window.onkeydown = e => {
+            const d = DIRS[e.key.toLowerCase()];
+            if (!d) return;
+            e.preventDefault();
+            turn(d);
+        };
+        let from = null;
+        c.onpointerdown = e => { from = { x: e.clientX, y: e.clientY }; };
+        c.onpointermove = e => {
+            if (!from) return;
+            const dx = e.clientX - from.x, dy = e.clientY - from.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+            turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
+            from = { x: e.clientX, y: e.clientY };
+        };
+        window.onpointerup = () => { from = null; };
+        $('go').onclick = start;
+    </script>
+</body>
+</html>

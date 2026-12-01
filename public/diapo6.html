@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Les paires</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(92vw, 400px); }
+        .card { aspect-ratio: 1; background: #34495e; border: 2px solid #444; border-radius: 12px; font-size: 34px; cursor: pointer; padding: 0; }
+        .card.open { background: #2a2a2a; border-color: #3498db; }
+        .card.done { background: #27563a; border-color: #2ecc71; cursor: default; }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Les paires</h1>
+    <p>Retrouve les 8 paires en un minimum de coups.</p>
+    <div class="bar"><span>Coups : <b id="moves">0</b></span><span>Record : <b id="best">-</b></span></div>
+    <div id="grid"></div>
+    <div class="status" id="status"></div>
+    <button class="main" id="go">Recommencer</button>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const ICONS = ['🍕', '🚀', '🐸', '🎧', '⚡', '🌵', '🎲', '🦊'];
+        let best = Number(localStorage.getItem('best_paires')) || 0;
+        let open, moves, found, locked, round = 0;
+        $('best').textContent = best || '-';
+
+        function start() {
+            const current = ++round;
+            open = []; moves = 0; found = 0; locked = false;
+            $('moves').textContent = 0;
+            $('status').textContent = '';
+            $('grid').textContent = '';
+            const deck = [...ICONS, ...ICONS];
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            deck.forEach(icon => {
+                const b = document.createElement('button');
+                b.className = 'card';
+                b.onclick = () => flip(b, icon, current);
+                $('grid').appendChild(b);
+            });
+        }
+        function flip(b, icon, current) {
+            if (locked || b.classList.contains('open') || b.classList.contains('done')) return;
+            b.classList.add('open');
+            b.textContent = icon;
+            open.push({ b, icon });
+            if (open.length < 2) return;
+            $('moves').textContent = ++moves;
+            const pair = open;
+            open = [];
+            if (pair[0].icon === pair[1].icon) {
+                pair.forEach(p => { p.b.className = 'card done'; });
+                if (++found === ICONS.length) win();
+                return;
+            }
+            locked = true;
+            setTimeout(() => {
+                if (current !== round) return;
+                pair.forEach(p => { p.b.className = 'card'; p.b.textContent = ''; });
+                locked = false;
+            }, 750);
+        }
+        function win() {
+            const record = !best || moves < best;
+            if (record) { best = moves; localStorage.setItem('best_paires', best); $('best').textContent = best; }
+            $('status').textContent = 'Bravo, ' + moves + ' coups !' + (record ? ' Nouveau record 🎉' : '');
+        }
+        $('go').onclick = start;
+        start();
+    </script>
+</body>
+</html>

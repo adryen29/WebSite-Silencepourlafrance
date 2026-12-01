@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Morpion en ligne (2 joueurs)</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        #board { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(92vw, 330px); }
+        .cell { aspect-ratio: 1; background: #2a2a2a; border: 2px solid #444; border-radius: 12px; color: white; font-size: 48px; font-weight: bold; cursor: pointer; padding: 0; }
+        .cell.X { color: #3498db; }
+        .cell.O { color: #e67e22; }
+        .cell.win { background: #27563a; border-color: #2ecc71; }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Morpion en ligne</h1>
+    <p>Aligne trois symboles avant ton adversaire.</p>
+    <div id="login">
+        <input id="nom" maxlength="20" placeholder="Ton pseudo...">
+        <button class="main" id="go">Jouer</button>
+    </div>
+    <div class="bar" id="noms"></div>
+    <div class="status" id="status"></div>
+    <div id="board"></div>
+    <button class="main" id="again" style="display:none">Revanche</button>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const $ = id => document.getElementById(id);
+        const socket = io('/morpion');
+        let etat = null;
+
+        $('nom').value = localStorage.getItem('user') || '';
+        const cells = Array.from({ length: 9 }, (_, i) => {
+            const b = document.createElement('button');
+            b.className = 'cell';
+            b.onclick = () => socket.emit('coup', i);
+            $('board').appendChild(b);
+            return b;
+        });
+
+        function jouer() {
+            const nom = $('nom').value.trim();
+            if (!nom) return;
+            localStorage.setItem('user', nom);
+            $('login').style.display = 'none';
+            socket.emit('jouer', nom);
+        }
+        $('go').onclick = jouer;
+        $('nom').onkeydown = e => { if (e.key === 'Enter') jouer(); };
+        $('again').onclick = () => {
+            $('again').style.display = 'none';
+            if (etat) { socket.emit('revanche'); $('status').textContent = "En attente de l'adversaire..."; }
+            else socket.emit('jouer', $('nom').value.trim());
+        };
+
+        socket.on('attente', () => { $('status').textContent = "Recherche d'un adversaire..."; });
+        socket.on('etat', e => {
+            etat = e;
+            $('board').style.display = 'grid';
+            $('noms').textContent = 'X : ' + e.noms[0] + '   |   O : ' + e.noms[1];
+            cells.forEach((c, i) => {
+                c.textContent = e.plateau[i] || '';
+                c.className = 'cell ' + (e.plateau[i] || '') + (e.ligne && e.ligne.includes(i) ? ' win' : '');
+            });
+            $('status').textContent = !e.gagnant ? (e.tour === e.moi ? 'À toi de jouer (' + e.moi + ')' : "Tour de l'adversaire")
+                : e.gagnant === 'nul' ? 'Match nul !' : e.gagnant === e.moi ? 'Gagné ! 🎉' : 'Perdu !';
+            $('again').textContent = 'Revanche';
+            $('again').style.display = e.gagnant ? 'block' : 'none';
+        });
+        socket.on('revanche demandee', () => { $('status').textContent = "L'adversaire veut une revanche !"; });
+        function stop(message) {
+            if (!etat && $('login').style.display !== 'none') return;
+            etat = null;
+            $('status').textContent = message;
+            $('again').textContent = 'Nouvelle partie';
+            $('again').style.display = 'block';
+        }
+        socket.on('adversaire parti', () => stop("L'adversaire est parti."));
+        socket.on('disconnect', () => stop('Connexion perdue.'));
+    </script>
+</body>
+</html>
