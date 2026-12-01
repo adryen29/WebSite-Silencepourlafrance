@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="jeu" content="multi">
+    <title>Pierre-feuille-ciseaux (duel)</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        #choix { display: none; gap: 12px; margin: 14px 0; }
+        #choix button { font-size: 44px; width: 92px; height: 92px; border-radius: 16px; border: 3px solid #444; background: #2a2a2a; cursor: pointer; }
+        #choix button.on { border-color: #3498db; }
+        #choix button:disabled { cursor: default; opacity: 0.5; }
+        #choix button.on:disabled { opacity: 1; }
+        #dernier { font-size: 40px; min-height: 52px; }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Pierre-feuille-ciseaux</h1>
+    <p>Le premier à 3 points gagne.</p>
+    <div id="login"><input id="nom" maxlength="20" placeholder="Ton pseudo..."> <button class="main" id="go">Jouer</button></div>
+    <div id="jeu">
+        <div class="bar"><span id="score"></span></div>
+        <div id="dernier"></div>
+        <div class="status" id="status"></div>
+        <div id="choix"></div>
+        <button class="main" id="again" style="display:none"></button>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/jeux.js"></script>
+    <script>
+        const ICONS = { pierre: '✊', feuille: '✋', ciseaux: '✌️' };
+        const buttons = Object.keys(ICONS).map(name => {
+            const b = document.createElement('button');
+            b.textContent = ICONS[name];
+            b.title = name;
+            b.onclick = () => socket.emit('coup', name);
+            $('choix').appendChild(b);
+            return [name, b];
+        });
+        const socket = duel('/pfc', e => {
+            const lui = 1 - e.moi;
+            $('choix').style.display = 'flex';
+            $('score').textContent = e.noms[e.moi] + ' ' + e.scores[e.moi] + ' - ' + e.scores[lui] + ' ' + e.noms[lui];
+            $('dernier').textContent = e.dernier ? ICONS[e.dernier[e.moi]] + ' contre ' + ICONS[e.dernier[lui]] : '';
+            buttons.forEach(([name, b]) => {
+                b.className = e.choix === name ? 'on' : '';
+                b.disabled = e.choix !== null || e.gagnant !== null;
+            });
+            $('status').textContent = e.choix ? "En attente de l'adversaire..." : e.adversairePret ? "L'adversaire a choisi, à toi !" : 'Choisis !';
+        });
+    </script>
+</body>
+</html>

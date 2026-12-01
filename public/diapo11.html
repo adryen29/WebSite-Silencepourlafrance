@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="jeu" content="multi">
+    <title>Cinq alignés (duel)</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        #board { display: none; grid-template-columns: repeat(13, 1fr); width: min(94vw, 520px); background: #2a2a2a; border: 2px solid #444; border-radius: 8px; overflow: hidden; }
+        #board button { aspect-ratio: 1; border: 1px solid #3a3a3a; background: none; padding: 0; cursor: pointer; position: relative; }
+        #board button::after { content: ''; position: absolute; inset: 14%; border-radius: 50%; }
+        #board button.p0::after { background: #3498db; }
+        #board button.p1::after { background: #e67e22; }
+        #board button.last { background: #444; }
+        #board button.win { background: #2ecc71; }
+        #bleu { color: #3498db; } #orange { color: #e67e22; }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Cinq alignés</h1>
+    <p>Aligne cinq pions dans n'importe quel sens avant ton adversaire.</p>
+    <div id="login"><input id="nom" maxlength="20" placeholder="Ton pseudo..."> <button class="main" id="go">Jouer</button></div>
+    <div id="jeu">
+        <div class="bar"><span id="bleu"></span><span id="orange"></span></div>
+        <div class="status" id="status"></div>
+        <div id="board"></div>
+        <button class="main" id="again" style="display:none"></button>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/jeux.js"></script>
+    <script>
+        const cells = Array.from({ length: 169 }, (_, i) => {
+            const b = document.createElement('button');
+            b.onclick = () => socket.emit('coup', i);
+            $('board').appendChild(b);
+            return b;
+        });
+        const socket = duel('/cinq', e => {
+            $('board').style.display = 'grid';
+            $('bleu').textContent = '● ' + e.noms[0] + (e.moi === 0 ? ' (toi)' : '');
+            $('orange').textContent = '● ' + e.noms[1] + (e.moi === 1 ? ' (toi)' : '');
+            cells.forEach((b, i) => {
+                b.className = (e.plateau[i] >= 0 ? 'p' + e.plateau[i] : '') + (i === e.dernier ? ' last' : '') + (e.ligne && e.ligne.includes(i) ? ' win' : '');
+            });
+            $('status').textContent = e.tour === e.moi ? 'À toi de jouer' : "Tour de l'adversaire";
+        });
+    </script>
+</body>
+</html>

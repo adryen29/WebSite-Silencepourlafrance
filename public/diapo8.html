@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="jeu" content="multi">
+    <title>Bataille de couleurs (1 à 12 joueurs)</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>canvas { width: min(94vw, 720px); }</style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Bataille de couleurs</h1>
+    <p>Peins le plus de cases en 45 secondes. L'étoile peint tout autour de toi. Flèches, ZQSD ou glisser.</p>
+    <div id="login"><input id="nom" maxlength="20" placeholder="Ton pseudo..."> <button class="main" id="go">Jouer</button></div>
+    <div id="jeu">
+        <div class="status" id="status"></div>
+        <canvas id="c" width="720" height="480"></canvas>
+        <div id="joueurs"></div>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/jeux.js"></script>
+    <script>
+        const c = $('c'), ctx = c.getContext('2d'), W = 24, S = 30;
+        const KEYS = { arrowup: 'haut', z: 'haut', w: 'haut', arrowdown: 'bas', s: 'bas', arrowleft: 'gauche', q: 'gauche', a: 'gauche', arrowright: 'droite', d: 'droite' };
+        const color = (slot, light) => `hsl(${(slot - 1) * 150 % 360 + (slot > 6 ? 15 : 0)}, 70%, ${light}%)`;
+        const socket = rejoindre('/couleurs');
+
+        socket.on('etat', e => {
+            ctx.clearRect(0, 0, c.width, c.height);
+            e.cells.forEach((slot, i) => {
+                if (!slot) return;
+                ctx.fillStyle = color(slot, 38);
+                ctx.fillRect(i % W * S, Math.floor(i / W) * S, S, S);
+            });
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (e.bonus) {
+                ctx.font = '24px sans-serif';
+                ctx.fillText('⭐', e.bonus.x * S + S / 2, e.bonus.y * S + S / 2);
+            }
+            for (const p of e.joueurs) {
+                const x = p.x * S + S / 2, y = p.y * S + S / 2;
+                ctx.fillStyle = color(p.slot, 65);
+                ctx.strokeStyle = p.id === socket.id ? 'white' : '#111';
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(x, y, S / 2 - 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = 'white';
+                ctx.font = '12px sans-serif';
+                ctx.fillText(p.nom, x, p.y ? y - S / 2 - 6 : y + S / 2 + 8);
+            }
+            const sorted = [...e.joueurs].sort((a, b) => b.score - a.score);
+            listeJoueurs(sorted.map(p => ({ texte: p.nom + ' : ' + p.score, couleur: color(p.slot, 65), gras: p.id === socket.id })));
+            $('status').textContent = e.phase === 'jeu' ? 'Temps : ' + e.temps + ' s'
+                : (sorted[0] ? sorted[0].nom + ' gagne ! ' : '') + 'Nouvelle manche dans ' + e.temps + ' s';
+        });
+        window.addEventListener('keydown', e => {
+            const d = KEYS[e.key.toLowerCase()];
+            if (!d || e.target.tagName === 'INPUT') return;
+            e.preventDefault();
+            if (!e.repeat) socket.emit('dir', d);
+        });
+        let from = null;
+        c.onpointerdown = e => { from = e; };
+        c.onpointermove = e => {
+            if (!from) return;
+            const dx = e.clientX - from.clientX, dy = e.clientY - from.clientY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+            socket.emit('dir', Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'droite' : 'gauche') : (dy > 0 ? 'bas' : 'haut'));
+            from = e;
+        };
+        window.addEventListener('pointerup', () => { from = null; });
+    </script>
+</body>
+</html>

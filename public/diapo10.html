@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="jeu" content="multi">
+    <title>Course de frappe (2 à 12 joueurs)</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        #phrase { font-size: 20px; line-height: 1.5; max-width: 600px; margin: 10px 0; min-height: 60px; color: #777; user-select: none; text-align: center; }
+        #phrase .ok { color: #2ecc71; }
+        #phrase .ko { background: #7b2d26; color: white; }
+        #texte { width: min(94vw, 600px); }
+        #pistes { width: min(94vw, 600px); margin-top: 16px; }
+        .piste { margin-bottom: 10px; font-size: 14px; }
+        .fond { background: #2a2a2a; border-radius: 8px; height: 14px; overflow: hidden; margin-top: 4px; }
+        .fond div { background: #3498db; height: 100%; transition: width 0.15s; }
+        .moi .fond div { background: #2ecc71; }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Course de frappe</h1>
+    <p>Recopie la phrase plus vite que les autres.</p>
+    <div id="login"><input id="nom" maxlength="20" placeholder="Ton pseudo..."> <button class="main" id="go">Jouer</button></div>
+    <div id="jeu">
+        <div class="status" id="status"></div>
+        <div id="phrase"></div>
+        <input id="texte" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" disabled>
+        <div id="pistes"></div>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/jeux.js"></script>
+    <script>
+        const socket = rejoindre('/frappe');
+        const texte = $('texte');
+        let etat = null, endAt = 0, phase = '';
+
+        function showPhrase() {
+            const phrase = etat.phrase, typed = texte.value;
+            let n = 0;
+            while (n < typed.length && typed[n] === phrase[n]) n++;
+            const ok = document.createElement('span'), ko = document.createElement('span');
+            ok.className = 'ok'; ok.textContent = phrase.slice(0, n);
+            ko.className = 'ko'; ko.textContent = phrase.slice(n, typed.length);
+            $('phrase').replaceChildren(ok, ko, phrase.slice(Math.max(n, typed.length)));
+            return n;
+        }
+        texte.oninput = () => {
+            if (phase !== 'course') return;
+            const n = showPhrase();
+            if (n === texte.value.length) socket.emit('texte', texte.value);
+        };
+        texte.onpaste = texte.ondrop = e => e.preventDefault();
+
+        socket.on('etat', e => {
+            etat = e;
+            endAt = Date.now() + e.temps * 1000;
+            const me = e.joueurs.find(p => p.id === socket.id);
+            if (e.phase !== phase) {
+                phase = e.phase;
+                texte.value = '';
+                showPhrase();
+            }
+            const canType = phase === 'course' && me && !me.place && !me.attend;
+            if (texte.disabled === canType) {
+                texte.disabled = !canType;
+                if (canType) texte.focus();
+            }
+            $('pistes').replaceChildren(...e.joueurs.map(p => {
+                const row = document.createElement('div'), back = document.createElement('div'), bar = document.createElement('div');
+                row.className = 'piste' + (p.id === socket.id ? ' moi' : '');
+                row.textContent = p.nom + (p.victoires ? ' 🏆' + p.victoires : '')
+                    + (p.place ? ' : n°' + p.place + ', ' + p.vitesse + ' mots/min' : p.attend ? ' : attend la prochaine course' : '');
+                back.className = 'fond';
+                bar.style.width = (e.phrase ? p.pos / e.phrase.length * 100 : 0) + '%';
+                back.appendChild(bar);
+                row.appendChild(back);
+                return row;
+            }));
+            status();
+        });
+        function status() {
+            if (!etat || !socket.connected) return;
+            const s = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+            const me = etat.joueurs.find(p => p.id === socket.id);
+            $('status').textContent = phase === 'attente' ? 'En attente d\'un autre joueur...'
+                : phase === 'depart' ? 'Départ dans ' + s + ' s' : phase === 'fin' ? 'Prochaine course dans ' + s + ' s'
+                : me && me.place ? 'Arrivé n°' + me.place + ' !' : 'Vas-y ! ' + s + ' s';
+        }
+        setInterval(status, 300);
+    </script>
+</body>
+</html>

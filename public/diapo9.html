@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="jeu" content="multi">
+    <title>Dessin mystère (2 à 12 joueurs)</title>
+    <link rel="stylesheet" href="/jeux.css">
+    <style>
+        canvas { background: white; width: min(94vw, 600px); }
+        #mot { font-size: 24px; letter-spacing: 4px; font-weight: bold; min-height: 30px; }
+        #outils { display: none; flex-wrap: wrap; gap: 8px; margin: 8px 0; justify-content: center; }
+        #outils button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #444; cursor: pointer; padding: 0; background: #333; color: white; }
+        #outils button.on { border-color: #3498db; }
+        #outils #clear { width: auto; border-radius: 8px; padding: 0 12px; }
+        #chat { width: min(94vw, 600px); height: 130px; overflow-y: auto; background: #111; border-radius: 8px; padding: 8px; margin: 8px 0; font-size: 14px; }
+        #chat .info { color: #2ecc71; }
+        #essai { width: min(94vw, 600px); }
+    </style>
+</head>
+<body>
+    <a href="/list" class="back">← Jeux</a>
+    <h1>Dessin mystère</h1>
+    <p>Chacun dessine à son tour, les autres devinent le mot.</p>
+    <div id="login"><input id="nom" maxlength="20" placeholder="Ton pseudo..."> <button class="main" id="go">Jouer</button></div>
+    <div id="jeu">
+        <div class="status" id="status"></div>
+        <div id="mot"></div>
+        <canvas id="c" width="600" height="400"></canvas>
+        <div id="outils"></div>
+        <div id="joueurs"></div>
+        <div id="chat"></div>
+        <input id="essai" maxlength="60" placeholder="Ta réponse..." autocomplete="off">
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/jeux.js"></script>
+    <script>
+        const c = $('c'), ctx = c.getContext('2d');
+        const COLORS = ['#000000', '#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#8e5a2b', '#ffffff'];
+        const WIDTHS = [4, 10, 24];
+        const socket = rejoindre('/dessin');
+        let color = 0, width = 4, mine = false, last = null, endAt = 0, etat = null;
+
+        function line([x0, y0, x1, y1, col, w]) {
+            ctx.strokeStyle = COLORS[col];
+            ctx.lineWidth = w;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x0 * c.width, y0 * c.height);
+            ctx.lineTo(x1 * c.width, y1 * c.height);
+            ctx.stroke();
+        }
+        const clear = () => ctx.clearRect(0, 0, c.width, c.height);
+
+        function tool(group, setup, action) {
+            const b = document.createElement('button');
+            b.dataset.group = group;
+            setup(b);
+            b.onclick = () => {
+                document.querySelectorAll(`#outils [data-group=${group}]`).forEach(o => o.classList.remove('on'));
+                b.classList.add('on');
+                action();
+            };
+            $('outils').appendChild(b);
+        }
+        COLORS.forEach((col, i) => tool('c', b => { b.style.background = col; if (!i) b.className = 'on'; }, () => { color = i; }));
+        WIDTHS.forEach((w, i) => tool('w', b => { b.textContent = ['S', 'M', 'L'][i]; if (!i) b.className = 'on'; }, () => { width = w; }));
+        const clearBtn = document.createElement('button');
+        clearBtn.id = 'clear';
+        clearBtn.textContent = 'Effacer';
+        clearBtn.onclick = () => socket.emit('effacer');
+        $('outils').appendChild(clearBtn);
+
+        function point(e) {
+            const r = c.getBoundingClientRect(), clamp = v => Math.max(0, Math.min(1, v));
+            return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
+        }
+        function drawTo(p) {
+            const t = [...last, ...p, color, width];
+            line(t);
+            socket.emit('trait', t);
+            last = p;
+        }
+        c.onpointerdown = e => { if (mine) { last = point(e); drawTo(last); } };
+        c.onpointermove = e => {
+            if (!mine || !last) return;
+            const p = point(e);
+            if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.006) drawTo(p);
+        };
+        window.addEventListener('pointerup', () => { last = null; });
+
+        socket.on('trait', line);
+        socket.on('traits', list => { clear(); list.forEach(line); });
+        socket.on('effacer', clear);
+        socket.on('message', m => {
+            const d = document.createElement('div');
+            if (m.info) { d.className = 'info'; d.textContent = m.text; }
+            else {
+                const b = document.createElement('b');
+                b.textContent = m.nom + ' : ';
+                d.append(b, m.text);
+            }
+            $('chat').appendChild(d);
+            while ($('chat').children.length > 100) $('chat').firstChild.remove();
+            $('chat').scrollTop = $('chat').scrollHeight;
+        });
+        socket.on('etat', e => {
+            etat = e;
+            endAt = Date.now() + e.temps * 1000;
+            mine = e.phase === 'jeu' && e.dessinateur === e.moi;
+            if (!mine) last = null;
+            $('outils').style.display = mine ? 'flex' : 'none';
+            c.style.cursor = mine ? 'crosshair' : 'default';
+            $('mot').textContent = e.mot || '';
+            $('essai').disabled = mine;
+            $('essai').placeholder = mine ? 'À toi de dessiner !' : 'Ta réponse...';
+            listeJoueurs([...e.joueurs].sort((a, b) => b.score - a.score).map(p => ({
+                texte: (p.id === e.dessinateur ? '✏️ ' : p.trouve ? '✅ ' : '') + p.nom + ' : ' + p.score, gras: p.id === e.moi
+            })));
+            status();
+        });
+        function status() {
+            if (!etat || !socket.connected) return;
+            const s = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+            $('status').textContent = etat.phase === 'attente' ? 'En attente d\'un autre joueur...'
+                : etat.phase === 'fin' ? 'Prochain dessin dans ' + s + ' s' : (mine ? 'Dessine ce mot : ' : 'Devine le mot : ') + s + ' s';
+        }
+        setInterval(status, 500);
+        $('essai').onkeydown = e => {
+            if (e.key !== 'Enter' || !e.target.value.trim()) return;
+            socket.emit('essai', e.target.value);
+            e.target.value = '';
+        };
+    </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 5e6 });
 require('./morpion.js')(io);
+require('./multi.js')(io);
 
 // NewChat (avec comptes) est désactivé : on renvoie vers le chat sans compte
 app.use('/newchat', (req, res) => res.redirect('/'));
@@ -28,7 +29,7 @@ app.get('/api/games', (req, res) => {
             const id = f.replace('diapo', '').replace('.html', '');
             const html = fs.readFileSync(path.join(__dirname, 'public', f), 'utf8');
             const title = (html.match(/<title>([^<]*)<\/title>/i) || [])[1];
-            return { id: id, url: f.replace('.html', ''), filename: f, title: title || 'Jeu ' + id };
+            return { id: id, url: f.replace('.html', ''), filename: f, title: title || 'Jeu ' + id, mode: /<meta name="jeu" content="multi">/i.test(html) ? 'multi' : 'solo' };
         })
         .sort((a, b) => parseInt(a.id) - parseInt(b.id));
         res.json(games);

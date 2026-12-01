@@ -9,6 +9,7 @@
         .container { width: 90%; max-width: 500px; text-align: center; }
         .game { display: block; background: #2a2a2a; border: 2px solid #444; border-radius: 12px; padding: 20px; margin-top: 15px; color: white; text-decoration: none; font-weight: bold; }
         .game:hover { border-color: #3498db; }
+        h2 { margin: 35px 0 0; font-size: 18px; color: #aaa; }
         .back { display: inline-block; margin-top: 30px; color: #3498db; text-decoration: none; }
     </style>
 </head>
@@ -22,13 +23,20 @@
         const list = document.getElementById('list');
         fetch('/api/games').then(r => r.json()).then(games => {
             list.textContent = games.length ? '' : 'Aucun jeu.';
-            games.forEach(g => {
-                const a = document.createElement('a');
-                a.className = 'game';
-                a.href = '/' + g.url;
-                a.textContent = g.title;
-                list.appendChild(a);
-            });
+            for (const [mode, label] of [['multi', '👥 Multijoueur'], ['solo', '👤 Solo']]) {
+                const group = games.filter(g => g.mode === mode);
+                if (!group.length) continue;
+                const h = document.createElement('h2');
+                h.textContent = label;
+                list.appendChild(h);
+                group.forEach(g => {
+                    const a = document.createElement('a');
+                    a.className = 'game';
+                    a.href = '/' + g.url;
+                    a.textContent = g.title;
+                    list.appendChild(a);
+                });
+            }
         }).catch(() => { list.textContent = 'Impossible de charger les jeux.'; });
     </script>
 </body>
