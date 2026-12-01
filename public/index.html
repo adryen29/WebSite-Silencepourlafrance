@@ -70,11 +70,21 @@
             const grid = document.getElementById('room-list'); 
             grid.innerHTML = '';
             rooms.forEach(r => {
-                grid.innerHTML += `<div class="room-card ${r.isGlobal?'global-card':''}" onclick="openLogin('${r.name}')">
-                    <strong>${r.name.toUpperCase()}</strong><br><small>${r.userCount} connectés</small>
-                </div>`;
+                const card = document.createElement('div');
+                card.className = 'room-card' + (r.isGlobal ? ' global-card' : '');
+                card.onclick = () => openLogin(r.name);
+                const title = document.createElement('strong');
+                title.textContent = r.name.toUpperCase();
+                const count = document.createElement('small');
+                count.textContent = r.userCount + ' connectés';
+                card.append(title, document.createElement('br'), count);
+                grid.appendChild(card);
             });
-            grid.innerHTML += `<button class="room-card add-btn" onclick="createNewRoom()">+</button>`;
+            const addBtn = document.createElement('button');
+            addBtn.className = 'room-card add-btn';
+            addBtn.textContent = '+';
+            addBtn.onclick = createNewRoom;
+            grid.appendChild(addBtn);
         });
 
         function openLogin(name) { 
@@ -133,8 +143,15 @@
 
         socket.on('chat message', d => {
             const li = document.createElement('li');
-            li.innerHTML = `<b>${d.user}:</b> ${d.text}`;
-            if(d.image) li.innerHTML += `<img src="${d.image}" class="msg-img">`;
+            const author = document.createElement('b');
+            author.textContent = d.user + ':';
+            li.append(author, ' ' + (d.text || ''));
+            if(d.image) {
+                const img = document.createElement('img');
+                img.src = d.image;
+                img.className = 'msg-img';
+                li.appendChild(img);
+            }
             document.getElementById('messages').appendChild(li);
             document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
         });

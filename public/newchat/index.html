@@ -248,12 +248,18 @@ function connectSocket() {
     const grid = document.getElementById('room-list');
     grid.innerHTML = '';
     rooms.forEach(r => {
-      grid.innerHTML += `<div class="room-card ${r.isGlobal?'global':''}" onclick="joinRoom('${r.name}')">
-        <div class="room-name">${r.isGlobal ? '🌐 ' : '# '}${r.name}</div>
-        <div class="room-meta"><span class="dot-live"></span>${r.userCount} connecté${r.userCount>1?'s':''}</div>
-      </div>`;
+      const card = document.createElement('div');
+      card.className = 'room-card ' + (r.isGlobal ? 'global' : '');
+      card.onclick = () => joinRoom(r.name);
+      card.innerHTML = `<div class="room-name">${r.isGlobal ? '🌐 ' : '# '}${escapeHtml(r.name)}</div>
+        <div class="room-meta"><span class="dot-live"></span>${Number(r.userCount)} connecté${r.userCount>1?'s':''}</div>`;
+      grid.appendChild(card);
     });
-    grid.innerHTML += `<div class="room-card add-card" onclick="createNewRoom()">+</div>`;
+    const addCard = document.createElement('div');
+    addCard.className = 'room-card add-card';
+    addCard.textContent = '+';
+    addCard.onclick = createNewRoom;
+    grid.appendChild(addCard);
   });
 
   socket.on('login success', (data) => {
@@ -297,7 +303,12 @@ function connectSocket() {
       if (!roomKeys[currentRoom]) throw new Error('no key');
       text = await decryptText(roomKeys[currentRoom], d.ciphertext, d.iv);
     } catch (e) { text = "🔒 Message chiffré (clé indisponible)"; }
-    li.innerHTML = `<div class="bubble-user">${d.user}</div><div class="bubble">${escapeHtml(text)}${d.image ? `<img src="${d.image}">` : ''}</div>`;
+    li.innerHTML = `<div class="bubble-user">${escapeHtml(d.user)}</div><div class="bubble">${escapeHtml(text)}</div>`;
+    if (d.image) {
+      const img = document.createElement('img');
+      img.src = d.image;
+      li.querySelector('.bubble').appendChild(img);
+    }
     document.getElementById('messages').appendChild(li);
     document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
   });

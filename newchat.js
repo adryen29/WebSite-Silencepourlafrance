@@ -24,8 +24,9 @@ module.exports = function setupNewChat(app, io) {
 
     const DATA_FILE = path.join(__dirname, 'data', 'newchat-users.json');
     function loadUsers() {
-        try { return fs.existsSync(DATA_FILE) ? JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) : {}; }
-        catch (e) { return {}; }
+        // Sans prototype : un pseudo comme "__proto__" ne peut pas être confondu avec un compte
+        try { return Object.assign(Object.create(null), fs.existsSync(DATA_FILE) ? JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) : {}); }
+        catch (e) { return Object.create(null); }
     }
     function saveUsers(users) {
         fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
@@ -41,6 +42,7 @@ module.exports = function setupNewChat(app, io) {
     app.post('/api/newchat/register', authLimiter, async (req, res) => {
         const { username, password, publicKey } = req.body || {};
         if (!username || !password || !publicKey) return res.status(400).json({ error: 'Champs manquants.' });
+        if (typeof username !== 'string' || typeof password !== 'string' || typeof publicKey !== 'object') return res.status(400).json({ error: 'Champs invalides.' });
         if (username.length < 3 || username.length > 20) return res.status(400).json({ error: 'Pseudo : 3 à 20 caractères.' });
         if (password.length < 8) return res.status(400).json({ error: 'Mot de passe : 8 caractères minimum.' });
 
@@ -59,6 +61,7 @@ module.exports = function setupNewChat(app, io) {
     app.post('/api/newchat/login', authLimiter, async (req, res) => {
         const { username, password } = req.body || {};
         if (!username || !password) return res.status(400).json({ error: 'Champs manquants.' });
+        if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Champs invalides.' });
 
         const users = loadUsers();
         const user = users[username.toLowerCase()];
@@ -79,7 +82,7 @@ module.exports = function setupNewChat(app, io) {
     // collision avec le chat/jeux existants (namespace différent = univers séparé) ---
     const nsp = io.of('/newchat');
 
-    let rooms = { 'general': { users: [] } };
+    let rooms = Object.assign(Object.create(null), { 'general': { users: [] } });
     let socketsByUsername = {};
 
     function emitRooms() {
@@ -100,7 +103,7 @@ module.exports = function setupNewChat(app, io) {
         emitRooms();
 
         socket.on('check login', (data) => {
-            const room = data && data.room;
+            const room = data && typeof data.room === 'string' ? data.room.trim().slice(0, 30) : '';
             if (!room) return;
             if (!rooms[room]) rooms[room] = { users: [] };
             if (!rooms[room].users.includes(socket.username)) rooms[room].users.push(socket.username);
@@ -112,19 +115,22 @@ module.exports = function setupNewChat(app, io) {
         });
 
         // Relais de la clé de salon chiffrée pour le nouvel arrivant (E2E, opaque pour le serveur)
-        socket.on('room key exchange', ({ toSocketId, encryptedKey, room }) => {
+        socket.on('room key exchange', (data) => {
+            const { toSocketId, encryptedKey, room } = data || {};
+            if (typeof toSocketId !== 'string' || typeof encryptedKey !== 'string' || typeof room !== 'string') return;
             nsp.to(toSocketId).emit('room key exchange', { encryptedKey, room, from: socket.username });
         });
 
-        socket.on('request public key', ({ username }, cb) => {
+        socket.on('request public key', (data, cb) => {
+            const username = data && typeof data.username === 'string' ? data.username : '';
             const users = loadUsers();
-            const user = users[(username || '').toLowerCase()];
-            cb && cb(user ? user.publicKey : null);
+            const user = users[username.toLowerCase()];
+            if (typeof cb === 'function') cb(user ? user.publicKey : null);
         });
 
         // Message chiffré : le serveur relaie sans jamais voir le texte en clair
         socket.on('chat message', (data) => {
-            if (socket.currentRoom) {
+            if (socket.currentRoom && data) {
                 nsp.to(socket.currentRoom).emit('chat message', {
                     user: socket.username,
                     ciphertext: data.ciphertext,

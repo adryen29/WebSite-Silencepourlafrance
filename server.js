@@ -5,8 +5,11 @@ const path = require('path');
 const fs = require('fs');
 
 const app = express();
+app.set('trust proxy', 1); // Render place un proxy devant le serveur (vraie IP pour le rate limiting)
+app.use(express.json());
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 5e6 });
+require('./newchat.js')(app, io);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -35,13 +38,21 @@ app.get('/diapo:id', (req, res) => {
 });
 
 // --- LOGIQUE SOCKET ---
-let rooms = { 'global': { host: null, users: [], players: {} } };
+let rooms = Object.assign(Object.create(null), { 'global': { host: null, users: [], players: {} } });
 let gamePlayers = {}; 
 let highScores = []; 
 
 // Data spécifique pour Diapo2
 let d2Players = {};
 let globalPointerTarget = null; 
+
+// Force un texte court : le client n'est jamais une source fiable
+function cleanText(value, max) {
+    return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+function cleanImage(value) {
+    return typeof value === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null;
+}
 
 function emitRooms() {
     const list = Object.keys(rooms).map(n => ({
@@ -68,7 +79,9 @@ io.on('connection', (socket) => {
     emitRooms();
 
     socket.on('check login', (data) => {
-        const { username, room } = data;
+        const username = cleanText(data && data.username, 20);
+        const room = cleanText(data && data.room, 30);
+        if (!username || !room) return;
         if (!rooms[room]) rooms[room] = { host: socket.id, users: [], players: {} };
         if (!rooms[room].users.includes(username)) rooms[room].users.push(username);
         socket.username = username;
@@ -79,7 +92,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('start game', (name) => {
-        const playerName = name || "Anonyme";
+        const playerName = cleanText(name, 20) || "Anonyme";
         gamePlayers[socket.id] = { 
             x: Math.random()*600+100, y: Math.random()*400+100, 
             angle: 0, color: `hsl(${Math.random()*360},70%,50%)`, 
@@ -94,7 +107,7 @@ io.on('connection', (socket) => {
     socket.on('join d2', (name) => {
         d2Players[socket.id] = { 
             id: socket.id, 
-            name: name, 
+            name: cleanText(name, 20) || "Anonyme",
             hits: 0, 
             diffuseSuccess: 0, 
             diffuseFail: 0, 
@@ -238,9 +251,12 @@ io.on('connection', (socket) => {
     });
 
     socket.on('chat message', (data) => {
-        if (socket.currentRoom) {
-            io.to(socket.currentRoom).emit('chat message', { 
-                user: socket.username, text: data.text, image: data.image 
+        if (socket.currentRoom && data) {
+            const text = cleanText(data.text, 2000);
+            const image = cleanImage(data.image);
+            if (!text && !image) return;
+            io.to(socket.currentRoom).emit('chat message', {
+                user: socket.username, text, image
             });
         }
     });
@@ -257,10 +273,5 @@ io.on('connection', (socket) => {
         io.emit('update d2', d2Players);
     });
 });
-
-const URL_DE_TON_SITE = "https://ton-site.onrender.com"; 
-setInterval(() => {
-    http.get(URL_DE_TON_SITE, (res) => { console.log("Réveil OK"); }).on('error', (e) => {});
-}, 600000);
 
 server.listen(process.env.PORT || 3000);

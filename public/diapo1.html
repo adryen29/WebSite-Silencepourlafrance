@@ -81,6 +81,10 @@
         const savedUser = localStorage.getItem('user');
         if(savedUser) document.getElementById('game-username').value = savedUser;
 
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         let players = {}; let bullets = []; let currentAngle = 0;
         let isPlaying = false; let respawnInterval = null;
         let useMouseAim = false;
@@ -154,7 +158,7 @@
 
         socket.on('highscores', (hs) => {
             const list = document.getElementById('highscores-list');
-            list.innerHTML = hs.map(h => `<div class="score-item"><span>${h.name}</span><b>${h.score}</b></div>`).join('');
+            list.innerHTML = hs.map(h => `<div class="score-item"><span>${escapeHtml(h.name)}</span><b>${h.score}</b></div>`).join('');
         });
 
         socket.on('bullet', (b) => { bullets.push(b); });
@@ -162,7 +166,7 @@
         function updateScores() {
             const list = document.getElementById('session-scores');
             const sorted = Object.values(players).sort((a,b) => b.score - a.score);
-            list.innerHTML = sorted.map(p => `<div class="score-item" style="color:${p.color}"><span>${p.name.substring(0,10)}</span><b>${p.score}</b></div>`).join('');
+            list.innerHTML = sorted.map(p => `<div class="score-item" style="color:${p.color}"><span>${escapeHtml(p.name.substring(0,10))}</span><b>${p.score}</b></div>`).join('');
         }
 
         window.onkeydown = (e) => { 

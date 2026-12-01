@@ -277,6 +277,10 @@
         // ============================================================
         // JOUEURS
         // ============================================================
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         socket.on('update d2', (players) => {
             lastPlayersData = players;
             renderPlayerList();
@@ -299,7 +303,7 @@
                 const btnClass = (selectedPowerIndex !== null) ? "ready-for-power" : "";
                 let btnText = (selectedPowerIndex !== null) ? "Lancer Power" : "Attaquer";
                 if (noCooldownActive && selectedPowerIndex === null) btnText = `NC (${3 - (ncAttackCounts[id] || 0)})`;
-                div.innerHTML = `<span>${lastPlayersData[id].name} (${lastPlayersData[id].attackQueue.length} att.)</span>
+                div.innerHTML = `<span>${escapeHtml(lastPlayersData[id].name)} (${lastPlayersData[id].attackQueue.length} att.)</span>
                                  <button class="${btnClass}" onclick="handlePlayerClick('${id}')" ${(selectedPowerIndex === null && !canAttack) ? 'disabled' : ''}>${btnText}</button>`;
                 list.appendChild(div);
             }
